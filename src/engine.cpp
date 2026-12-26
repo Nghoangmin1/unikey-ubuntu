@@ -385,14 +385,15 @@ static bool isModifier(guint k) {
 }
 
 // Ctrl+Shift nhấn rồi thả, không kèm phím nào khác => đổi V/E.
-static void trackChord(IBusEngine *e, guint keyval, bool release) {
+static void trackChord(IBusEngine *e, guint keyval, guint state, bool release) {
     State &s = S(e);
     enum { CTRL = 1, SHIFT = 2, BOTH = 3, ARMED = 4 };
     guint bit = (keyval == IBUS_KEY_Control_L || keyval == IBUS_KEY_Control_R) ? CTRL
               : (keyval == IBUS_KEY_Shift_L || keyval == IBUS_KEY_Shift_R) ? SHIFT : 0;
     if (!bit) { s.chord = 0; return; }
     if (!release) {
-        s.chord |= bit;
+        // Dựa cả vào phím đang giữ sẵn: giữ Ctrl gõ Shift nhiều lần, hay bấm Shift ngay sau Ctrl+C.
+        s.chord = bit | (state & IBUS_CONTROL_MASK ? CTRL : 0) | (state & IBUS_SHIFT_MASK ? SHIFT : 0);
         if ((s.chord & BOTH) == BOTH) s.chord |= ARMED;
     } else {
         if (s.chord & ARMED) toggleVietnamese(e);
@@ -404,7 +405,7 @@ static gboolean uk_process_key_event(IBusEngine *e, guint keyval, guint, guint s
     State &s = S(e);
     bool release = state & IBUS_RELEASE_MASK;
     DBG("key %s%s state=%x\n", ibus_keyval_name(keyval), release ? " up" : "", state);
-    if (isModifier(keyval)) { trackChord(e, keyval, release); return FALSE; }
+    if (isModifier(keyval)) { trackChord(e, keyval, state, release); return FALSE; }
     if (release) return FALSE;
     s.chord = 0;
 

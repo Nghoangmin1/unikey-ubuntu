@@ -73,6 +73,7 @@ APPS = {
     'gtk4': ([sys.executable, HERE + '/gtkapp.py', '4', OUT], {}, readfile, fileready),
     'features': ([sys.executable, HERE + '/gtkapp.py', '4', OUT], {}, readfile, fileready),
     'shell-search': (['sleep', '60'], {}, lambda: call('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval', GLib.Variant('(s)', ('Main.overview.searchEntry.get_text()',))).unpack()[1].strip('"'), lambda: None),
+    'no-focus': (['sleep', '60'], {}, lambda: '', lambda: None),
     'password': ([sys.executable, HERE + '/gtkapp.py', '4p', OUT], {}, readfile, fileready),
     'gtk4-entry': ([sys.executable, HERE + '/gtkapp.py', '4e', OUT], {}, readfile, fileready),
     'gtk3-x11': ([sys.executable, HERE + '/gtkapp.py', '3', OUT], {**X11, 'GTK_IM_MODULE': 'ibus'}, readfile, fileready),
@@ -130,6 +131,41 @@ def features(read, name):
     check('dấu câu', 'tiếng, việt. (đúng)'.replace('(', '').replace(')', ''), lambda: T('tieengs, vieetj. ddungs'))
     check('chữ hoa giữ Shift', 'ĐƯỜNG', lambda: T('DDUOWNGF'))
     return bad
+def shell_eval(js): return call('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval', GLib.Variant('(s)', (js,))).unpack()[1].strip('"')
+def toggles(name):
+    # Ctrl+Shift phải đổi chế độ và đổi chữ V/E trên thanh, dù nhấn/thả theo thứ tự nào.
+    def state():
+        try: c = 'vietnamese=true' in open(W + '/config/unikey-vn/config.ini').read()
+        except FileNotFoundError: c = True
+        return 'V' if c else 'E', shell_eval("Object.values(Main.panel.statusArea.keyboard._indicatorLabels).filter(l => l.visible).map(l => l.text).join()")
+    if name == 'no-focus':   # GNOME không giao phím cho bộ gõ khi không có ô nhập; chỉ còn Super+Space
+        seen = [state()[1]]
+        for _ in range(2): chord(125, 57); time.sleep(0.6); seen.append(state()[1])
+        return seen != ['V', 'en', 'V'] and (print('   SAI Super+Space:', seen) or 1)
+    bad = 0; want = 'V'
+    LC, LS, RC, RS = 29, 42, 97, 54
+    for what, press, release in [('Ctrl,Shift / thả Shift trước', (LC, LS), (LS, LC)), ('Ctrl,Shift / thả Ctrl trước', (LC, LS), (LC, LS)),
+                                 ('Shift,Ctrl / thả Ctrl trước', (LS, LC), (LC, LS)), ('Shift,Ctrl / thả Shift trước', (LS, LC), (LS, LC)),
+                                 ('Ctrl phải,Shift phải', (RC, RS), (RS, RC)), ('Ctrl trái,Shift phải', (LC, RS), (RS, LC))]:
+        for c in press: key(c, True); time.sleep(0.05)
+        for c in release: key(c, False); time.sleep(0.05)
+        want = 'E' if want == 'V' else 'V'
+        time.sleep(0.3); got = state()
+        if got != (want, want): bad += 1; print(f'   SAI {what}: muốn {want}, chế độ={got[0]} chữ trên thanh={got[1]}'); want = got[0]
+    def expect(what, w):
+        nonlocal bad
+        time.sleep(0.3); got = state()
+        if got != (w, w): bad += 1; print(f'   SAI {what}: muốn {w}, chế độ={got[0]} chữ trên thanh={got[1]}')
+        return got[0]
+    flip = lambda m: 'E' if m == 'V' else 'V'
+    now = state()[0]
+    key(LC, True); tap(LS); time.sleep(0.1); tap(LS); time.sleep(0.1); tap(LS); time.sleep(0.05); key(LC, False)
+    now = expect('giữ Ctrl gõ Shift 3 lần', flip(now))
+    key(LC, True); tap(46); time.sleep(0.05); tap(LS); key(LC, False)
+    now = expect('Ctrl+C rồi Shift khi còn giữ Ctrl', flip(now))
+    key(LC, True); key(LS, True); tap(105); tap(105); key(LS, False); key(LC, False)
+    expect('Ctrl+Shift+mũi tên thì không đổi', now)
+    return bad
 def shot(path):
     try: call('org.gnome.Shell', '/org/gnome/Shell/Screenshot', 'org.gnome.Shell.Screenshot', 'Screenshot', GLib.Variant('(bbs)', (True, False, path)))
     except GLib.Error as e: print('   (không chụp được màn hình)', e.message)
@@ -167,10 +203,11 @@ def run(name):
         if name == 'antigravity': key(CTRL, True); tap(2); key(CTRL, False); time.sleep(0.5)
         if name == 'omnibox': bad = omnibox()
         if name in ('features', 'password'): bad = features(read, name)
-        if name == 'shell-search':
+        if os.environ.get('TOGGLE'): bad = toggles(name)
+        elif name == 'shell-search':
             typ('tieengs vieetj dduowngf', 0.035); time.sleep(0.5); got = read(); bad = got != 'tiếng việt đường'
             if bad: print('   SAI', repr(got))
-        for delay in () if name in ('shell-search', 'omnibox', 'features', 'password') else (0.035, 0.008):
+        for delay in () if os.environ.get('TOGGLE') or name in ('shell-search', 'omnibox', 'features', 'password') else (0.035, 0.008):
             text = '\n'.join(k for k, _ in CASES) + '\n'
             want = '\n'.join(v for _, v in CASES)
             if name == 'gtk4-entry': text = text.replace('\n', ' '); want = want.replace('\n', ' ')

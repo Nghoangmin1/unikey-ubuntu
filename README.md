@@ -17,6 +17,7 @@ Engine chạy ngay từ thư mục này, đừng xoá sau khi cài. Gỡ: `/opt/
 
 ## Sử dụng
 - **Ctrl+Shift**: đổi Việt/Anh (chữ V/E trên thanh trên cùng). Bấm vào chữ đó để mở menu tuỳ chọn.
+  Chỉ có tác dụng khi con trỏ đang ở ô nhập chữ (giới hạn của GNOME trên Wayland); ở chỗ khác dùng **Super+Space**.
 - Gõ tắt: `~/.config/unikey-vn/macro.txt`, mỗi dòng `viết_tắt:nội dung`, lưu là dùng được ngay.
 - Gõ lặp để huỷ dấu: `aaa` → `aa`, `ass` → `as`, `ww` → `w`.
 
