@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+    <name>org.freedesktop.IBus.UnikeyVN</name>
+    <description>Bộ gõ tiếng Việt kiểu UniKey</description>
+    <exec>@EXEC@</exec>
+    <version>1.0.0</version>
+    <author>unikey-ubuntu</author>
+    <license>MIT</license>
+    <homepage></homepage>
+    <textdomain>unikey-vn</textdomain>
+    <engines>
+        <engine>
+            <name>UnikeyVN</name>
+            <longname>Unikey</longname>
+            <description>Gõ tiếng Việt Telex / VNI, không gạch chân</description>
+            <language>vi</language>
+            <license>MIT</license>
+            <author>unikey-ubuntu</author>
+            <icon>@ICON@</icon>
+            <layout>us</layout>
+            <symbol>V</symbol>
+            <rank>99</rank>
+        </engine>
+    </engines>
+</component>
