@@ -36,6 +36,24 @@ struct Config {
     static std::string dir() { return std::string(g_get_user_config_dir()) + "/unikey-vn"; }
     static std::string file() { return dir() + "/config.ini"; }
     static std::string macroFile() { return dir() + "/macro.txt"; }
+    // Chế độ đang dùng, đúng một chữ "V" hoặc "E". Để file riêng vì chương trình khác cũng
+    // đọc và ghi nó: ví dụ để giữ UniKey trong máy ảo Windows theo cùng chế độ.
+    static std::string modeFile() { return dir() + "/mode"; }
+
+    void loadMode() {
+        char *s = nullptr;
+        if (!g_file_get_contents(modeFile().c_str(), &s, nullptr, nullptr)) return;
+        if (*s == 'V' || *s == 'E') vietnamese = *s == 'V';
+        g_free(s);
+    }
+    void saveMode() {
+        g_mkdir_with_parents(dir().c_str(), 0700);
+        GError *e = nullptr;
+        if (!g_file_set_contents(modeFile().c_str(), vietnamese ? "V" : "E", 1, &e)) {
+            g_warning("Không lưu được chế độ V/E: %s", e->message);
+            g_error_free(e);
+        }
+    }
 
     void load() {
         GKeyFile *kf = g_key_file_new();
@@ -49,7 +67,7 @@ struct Config {
                 opt.method = g_ascii_strcasecmp(m, "vni") == 0 ? vn::Method::Vni : vn::Method::Telex;
                 g_free(m);
             }
-            b("vietnamese", vietnamese);
+            b("vietnamese", vietnamese);   // bản cũ lưu ở đây; nay nằm trong file mode
             b("spell_check", opt.spellCheck);
             b("auto_restore", opt.autoRestore);
             b("modern_tone", opt.modernTone);
@@ -58,6 +76,8 @@ struct Config {
             b("force_preedit", forcePreedit);
         }
         g_key_file_free(kf);
+        loadMode();
+        saveMode();
         if (!g_file_test(macroFile().c_str(), G_FILE_TEST_EXISTS)) {
             g_mkdir_with_parents(dir().c_str(), 0700);
             g_file_set_contents(macroFile().c_str(),
@@ -70,7 +90,6 @@ struct Config {
     void save() {
         GKeyFile *kf = g_key_file_new();
         g_key_file_set_string(kf, "unikey", "method", opt.method == vn::Method::Vni ? "vni" : "telex");
-        g_key_file_set_boolean(kf, "unikey", "vietnamese", vietnamese);
         g_key_file_set_boolean(kf, "unikey", "spell_check", opt.spellCheck);
         g_key_file_set_boolean(kf, "unikey", "auto_restore", opt.autoRestore);
         g_key_file_set_boolean(kf, "unikey", "modern_tone", opt.modernTone);
@@ -344,13 +363,27 @@ static void registerProps(IBusEngine *e) {
     ibus_engine_register_properties(e, l);
 }
 
-static void toggleVietnamese(IBusEngine *e) {
-    resume(e);
-    cfg.vietnamese = !cfg.vietnamese;
-    cfg.save();
+static IBusEngine *g_focused = nullptr;   // engine của ô nhập gần nhất, để báo chữ V/E lên thanh
+
+static void setVietnamese(IBusEngine *e, bool on) {
+    if (e) resume(e);
+    cfg.vietnamese = on;
+    if (!e) return;
     flushPreedit(e);
     clearWord(S(e));
     ibus_engine_update_property(e, modeProp());
+}
+static void toggleVietnamese(IBusEngine *e) {
+    setVietnamese(e, !cfg.vietnamese);
+    cfg.saveMode();
+}
+// Theo file mode nếu chương trình khác đã đổi nó.
+static void followModeFile() {
+    bool now = cfg.vietnamese;
+    cfg.loadMode();
+    bool want = cfg.vietnamese;
+    cfg.vietnamese = now;
+    if (want != now) { DBG("mode từ ngoài: %c\n", want ? 'V' : 'E'); setVietnamese(g_focused, want); }
 }
 
 static void uk_property_activate(IBusEngine *e, const gchar *name, guint) {
@@ -498,11 +531,13 @@ static void uk_disable(IBusEngine *e) { clearWord(S(e)); }
 static void uk_focus_in_id(IBusEngine *e, const gchar *path, const gchar *client) {
     State &s = S(e);
     DBG("focus in %s %s\n", path, client);
+    g_focused = e;
     clearWord(s);
     s.chord = 0;
     s.verified = s.bogus = false;
     s.xim = client && g_str_has_prefix(client, "xim");
     s.shell = !client || g_str_has_prefix(client, "gnome-shell") || g_str_has_prefix(client, "fake");
+    followModeFile();   // phòng khi hệ thống hết hạn mức inotify nên không theo dõi được file
     registerProps(e);
     ibus_engine_get_surrounding_text(e, nullptr, nullptr, nullptr);   // phải xin lại cho từng ô nhập
 }
@@ -551,6 +586,7 @@ static void uk_set_surrounding_text(IBusEngine *e, IBusText *text, guint cursor,
 static void uk_engine_init(UkEngine *e) { e->st = new State; }
 static void uk_destroy(IBusObject *o) {
     UkEngine *e = reinterpret_cast<UkEngine *>(o);
+    if (g_focused == &e->parent) g_focused = nullptr;
     if (e->st) clearWord(*e->st);
     delete e->st;
     e->st = nullptr;
@@ -591,6 +627,12 @@ int main() {
     g_object_ref_sink(f);
     g_signal_connect(f, "create-engine", G_CALLBACK(createEngine), nullptr);
     ibus_bus_request_name(bus, BUS_NAME, 0);
+    GFile *mf = g_file_new_for_path(Config::modeFile().c_str());
+    GFileMonitor *mon = g_file_monitor_file(mf, G_FILE_MONITOR_NONE, nullptr, nullptr);
+    if (mon) {
+        g_file_monitor_set_rate_limit(mon, 50);
+        g_signal_connect(mon, "changed", G_CALLBACK(+[](GFileMonitor *, GFile *, GFile *, GFileMonitorEvent, gpointer) { followModeFile(); }), nullptr);
+    }
     ibus_main();
     return 0;
 }

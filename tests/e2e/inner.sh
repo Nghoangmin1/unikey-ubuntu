@@ -2,6 +2,7 @@
 exec 3< <(exec dbus-daemon --session --nofork --print-address 2>/dev/null); BUSPID=$!
 read -r DBUS_SYSTEM_BUS_ADDRESS <&3; export DBUS_SYSTEM_BUS_ADDRESS
 gsettings set org.gnome.desktop.input-sources sources "[('ibus','UnikeyVN'),('xkb','us')]"
+gsettings set org.freedesktop.ibus.panel.emoji unicode-hotkey "${UNICODE_HOTKEY:-[]}"   # như install.sh
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
 gsettings set org.gnome.desktop.interface enable-animations false
 gsettings set org.gnome.desktop.interface enable-hot-corners false

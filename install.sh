@@ -20,6 +20,27 @@ install -m644 data/unikey-vn.svg "$DEST/"
 sed "s#@EXEC@#$DEST/ibus-engine-unikeyvn#; s#@ICON@#$DEST/unikey-vn.svg#" data/unikey-vn.xml.in > "$COMP/unikey-vn.xml"
 printf '[Service]\nEnvironment=IBUS_COMPONENT_PATH=/usr/share/ibus/component:%s\n' "$COMP" > "$DROP/unikey-vn.conf"
 
+cat > "$HOME/.config/systemd/user/unikey-ibus-x11.service" <<EOF
+[Unit]
+Description=Giữ ibus-x11 luôn chạy để gõ được trong ứng dụng Java
+After=org.freedesktop.IBus.session.GNOME.service gnome-session-initialized.target
+PartOf=gnome-session-initialized.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=$PWD/data/keep-ibus-x11.sh
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=gnome-session.target
+EOF
+
+# Ctrl+Shift+U của IBus (nhập mã Unicode) nuốt các phím gõ sau đó và trùng phím URL-decode của Burp.
+EMOJI="org.freedesktop.ibus.panel.emoji unicode-hotkey"
+[ -f "$CONF/unicode-hotkey.bak" ] || gsettings get $EMOJI > "$CONF/unicode-hotkey.bak"
+gsettings set $EMOJI "[]"
+
 export IBUS_COMPONENT_PATH=/usr/share/ibus/component:$COMP
 ibus write-cache
 systemctl --user daemon-reload
@@ -37,10 +58,9 @@ print([("ibus","UnikeyVN")]+[s for s in old if s[1]!="UnikeyVN" and not s[1].sta
 gsettings set org.gnome.desktop.input-sources sources "[('xkb','us')]"; sleep 1
 gsettings set org.gnome.desktop.input-sources sources "$NEW"; sleep 0.5
 gsettings set org.gnome.desktop.input-sources mru-sources "$NEW"
-# Cầu nối cho ứng dụng Java (X11) tắt theo khi khởi động lại IBus.
-if [ -n "${DISPLAY:-}" ] && ! pgrep -u "$USER" -x ibus-x11 >/dev/null; then
-    systemd-run --user --quiet --collect /usr/libexec/ibus-x11 || true
-fi
+# Cầu nối cho ứng dụng Java (Burp...) tắt theo khi IBus khởi động lại; dịch vụ này bật nó lại.
+systemctl --user enable --quiet unikey-ibus-x11.service
+systemctl --user restart unikey-ibus-x11.service
 sleep 1
 [ "$(ibus engine 2>/dev/null)" = UnikeyVN ] || echo "Chưa tự chuyển sang Unikey: bấm Super+Space để chọn."
 echo "Đã cài. Nguồn nhập: $NEW"

@@ -135,13 +135,18 @@ def shell_eval(js): return call('org.gnome.Shell', '/org/gnome/Shell', 'org.gnom
 def toggles(name):
     # Ctrl+Shift phải đổi chế độ và đổi chữ V/E trên thanh, dù nhấn/thả theo thứ tự nào.
     def state():
-        try: c = 'vietnamese=true' in open(W + '/config/unikey-vn/config.ini').read()
-        except FileNotFoundError: c = True
+        c = open(W + '/config/unikey-vn/mode').read() == 'V'
         return 'V' if c else 'E', shell_eval("Object.values(Main.panel.statusArea.keyboard._indicatorLabels).filter(l => l.visible).map(l => l.text).join()")
     if name == 'no-focus':   # GNOME không giao phím cho bộ gõ khi không có ô nhập; chỉ còn Super+Space
         seen = [state()[1]]
         for _ in range(2): chord(125, 57); time.sleep(0.6); seen.append(state()[1])
-        return seen != ['V', 'en', 'V'] and (print('   SAI Super+Space:', seen) or 1)
+        bad = seen != ['V', 'en', 'V'] and (print('   SAI Super+Space:', seen) or 1)
+        # Như khi đang ở Word trong LinOffice: chữ trên thanh vẫn phải theo file mode.
+        for want in 'EV':
+            with open(W + '/config/unikey-vn/mode', 'r+') as f: f.write(want)
+            time.sleep(0.5); got = state()
+            if got != (want, want): bad = 1; print('   SAI file mode khi không có ô nhập:', want, got)
+        return bad
     bad = 0; want = 'V'
     LC, LS, RC, RS = 29, 42, 97, 54
     for what, press, release in [('Ctrl,Shift / thả Shift trước', (LC, LS), (LS, LC)), ('Ctrl,Shift / thả Ctrl trước', (LC, LS), (LC, LS)),
@@ -165,6 +170,10 @@ def toggles(name):
     now = expect('Ctrl+C rồi Shift khi còn giữ Ctrl', flip(now))
     key(LC, True); key(LS, True); tap(105); tap(105); key(LS, False); key(LC, False)
     expect('Ctrl+Shift+mũi tên thì không đổi', now)
+    # Chương trình khác ghi đè một byte vào file: engine và thanh phải theo.
+    for want in (flip(now), now):
+        with open(W + '/config/unikey-vn/mode', 'r+') as f: f.write(want)
+        expect('file mode đổi từ ngoài sang ' + want, want)
     return bad
 def shot(path):
     try: call('org.gnome.Shell', '/org/gnome/Shell/Screenshot', 'org.gnome.Shell.Screenshot', 'Screenshot', GLib.Variant('(bbs)', (True, False, path)))
@@ -207,6 +216,10 @@ def run(name):
         elif name == 'shell-search':
             typ('tieengs vieetj dduowngf', 0.035); time.sleep(0.5); got = read(); bad = got != 'tiếng việt đường'
             if bad: print('   SAI', repr(got))
+        if name == 'java' and not os.environ.get('TOGGLE'):   # URL-decode của Burp, không được mở chế độ nhập Unicode của IBus
+            chord(CTRL, SHIFT, 22); time.sleep(0.4); typ('tieengs ', 0.03); time.sleep(0.5)
+            if read() != 'tiếng ': bad += 1; print('   SAI sau Ctrl+Shift+U', repr(read()))
+            chord(CTRL, 30); time.sleep(0.05); tap(14); time.sleep(0.4)
         for delay in () if os.environ.get('TOGGLE') or name in ('shell-search', 'omnibox', 'features', 'password') else (0.035, 0.008):
             text = '\n'.join(k for k, _ in CASES) + '\n'
             want = '\n'.join(v for _, v in CASES)
