@@ -21,11 +21,7 @@ Engine chạy ngay từ thư mục này, đừng xoá sau khi cài. Gỡ: `/opt/
 - **Ctrl+Shift+U** nhập mã Unicode của IBus bị tắt khi cài: nó nuốt phím gõ sau đó và trùng phím URL-decode của Burp. `uninstall.sh` bật lại.
 - Gõ tắt: `~/.config/unikey-vn/macro.txt`, mỗi dòng `viết_tắt:nội dung`, lưu là dùng được ngay.
 - Gõ lặp để huỷ dấu: `aaa` → `aa`, `ass` → `as`, `ww` → `w`.
-
-## LinOffice (Word, Excel trong máy ảo Windows)
-Bộ gõ này không với tới Word/Excel của LinOffice; ở đó cần UniKey chạy trong Windows.
-Chế độ đang dùng nằm ở file `~/.config/unikey-vn/mode` (một chữ `V` hoặc `E`). Chương trình khác đọc file này để biết chế độ,
-ghi vào thì bộ gõ và chữ trên thanh đổi theo.
+- Script muốn biết hoặc đổi V/E: đọc, ghi một chữ `V` hoặc `E` vào `~/.config/unikey-vn/mode`.
 
 ## Sửa mã
 Sửa xong chạy lại `./install.sh`.

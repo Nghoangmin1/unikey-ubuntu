@@ -141,7 +141,7 @@ def toggles(name):
         seen = [state()[1]]
         for _ in range(2): chord(125, 57); time.sleep(0.6); seen.append(state()[1])
         bad = seen != ['V', 'en', 'V'] and (print('   SAI Super+Space:', seen) or 1)
-        # Như khi đang ở Word trong LinOffice: chữ trên thanh vẫn phải theo file mode.
+        # Chữ trên thanh vẫn phải theo file mode.
         for want in 'EV':
             with open(W + '/config/unikey-vn/mode', 'r+') as f: f.write(want)
             time.sleep(0.5); got = state()

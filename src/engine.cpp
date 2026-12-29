@@ -37,7 +37,7 @@ struct Config {
     static std::string file() { return dir() + "/config.ini"; }
     static std::string macroFile() { return dir() + "/macro.txt"; }
     // Chế độ đang dùng, đúng một chữ "V" hoặc "E". Để file riêng vì chương trình khác cũng
-    // đọc và ghi nó: ví dụ để giữ UniKey trong máy ảo Windows theo cùng chế độ.
+    // đọc và ghi nó.
     static std::string modeFile() { return dir() + "/mode"; }
 
     void loadMode() {
